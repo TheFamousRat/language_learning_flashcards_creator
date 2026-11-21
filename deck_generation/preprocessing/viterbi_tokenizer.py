@@ -66,22 +66,28 @@ class ViterbiTokenizer:
 
             for start in range(max(0, end - self.longest_token_length), end):
                 substring = sentence[start:end]
-                possible_tokens = (
-                    [substring, substring[0].lower() + substring[1:]]
-                    if start in sentence_initial_positions
-                    else [substring]
-                )
-                candidate_tokens = [
-                    token
-                    for token in possible_tokens
-                    if token in self.token_to_log_probability
-                ]
-                if not candidate_tokens:
-                    continue
 
-                token = max(
-                    candidate_tokens, key=self.token_to_log_probability.__getitem__
-                )
+                if start in sentence_initial_positions:
+                    possible_tokens = (
+                        [substring, substring[0].lower() + substring[1:]]
+                        if start in sentence_initial_positions
+                        else [substring]
+                    )
+                    candidate_tokens = [
+                        token
+                        for token in possible_tokens
+                        if token in self.token_to_log_probability
+                    ]
+                    if not candidate_tokens:
+                        continue
+                    token = max(
+                        candidate_tokens, key=self.token_to_log_probability.__getitem__
+                    )
+                else:
+                    if substring not in self.token_to_log_probability:
+                        continue
+                    token = substring
+
                 explained_characters, log_probability = best_scores[start]
                 score = (
                     explained_characters + end - start,

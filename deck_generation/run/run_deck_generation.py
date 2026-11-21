@@ -69,7 +69,7 @@ def main() -> None:
         )
     )
 
-    full_dataset = mozilla_dataset + tatoeba_dataset
+    full_dataset = tatoeba_dataset #+ mozilla_dataset
 
     deck_generator = AnkiDeckGenerator.from_dataset(
         deck_name="Deck français-italien",
@@ -101,8 +101,8 @@ def main() -> None:
             plot_running_card_types_proportions=False,
         ),
     )
-
-    deck_generator.make_deck()
+    deck_generator.sentences_filterer.get_filtered_sentences_df()
+    # deck_generator.make_deck()
 
 
 if __name__ == "__main__":
