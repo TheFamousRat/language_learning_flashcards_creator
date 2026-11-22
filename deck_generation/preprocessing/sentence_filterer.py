@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
@@ -168,9 +169,21 @@ class SentenceFilterer:
         tokenizer = ViterbiTokenizer.from_token_frequencies(
             token_frequencies=self.word_to_freq
         )
-        sentences_df[SENTENCES_WORDS_COL_NAME] = sentences_df[
-            SentencesDataset.ORIGINAL_SENTENCES_COLUMN
-        ].apply(lambda sentence: tokenizer.tokenize_sentence(sentence))
+        with Pool(processes=8) as pool:
+            split_words_list = list(
+                tqdm.tqdm(
+                    pool.imap(
+                        func=tokenizer.tokenize_sentence,
+                        iterable=sentences_df[
+                            SentencesDataset.ORIGINAL_SENTENCES_COLUMN
+                        ],
+                        chunksize=5_000,
+                    ),
+                    total=len(sentences_df),
+                )
+            )
+
+        sentences_df[SENTENCES_WORDS_COL_NAME] = split_words_list
 
         _logger.info("   Removing entries out of word count range...")
         sentences_lengths = sentences_df[SENTENCES_WORDS_COL_NAME].apply(len)

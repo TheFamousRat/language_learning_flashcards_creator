@@ -13,6 +13,7 @@ class ViterbiTokenizer:
     )
     SENTENCE_TERMINATORS = ".!?…:。！？："
     OPENING_CHARACTERS = "\"'«»“”„‘’‹›¿¡([{<-–—―"
+    NON_SPACE_CHARACTERS = re.compile(r"\S+")
 
     def __init__(
         self, token_to_log_probability: dict[str, float], longest_token_length: int
@@ -52,55 +53,64 @@ class ViterbiTokenizer:
 
         return sentence_initial_positions
 
+    def _get_possible_tokens(
+        self, sentence: str, sentence_initial_positions: set[int]
+    ) -> list[tuple[int, int, str]]:
+        return [
+            (start, end, token)
+            for match_start, match_end in (
+                match.span() for match in self.NON_SPACE_CHARACTERS.finditer(sentence)
+            )
+            for end in range(match_start + 1, match_end + 1)
+            for start in range(match_start, end)
+            if ((token := sentence[start:end]) in self.token_to_log_probability)
+            or ((start) in sentence_initial_positions)
+        ]
+
     def _segment_sentence(self, sentence: str) -> list[tuple[int, int, str]]:
-        sentence_length = len(sentence)
         sentence_initial_positions = self._find_sentence_initial_positions(sentence)
         sentence = regex.sub(self.NOISY_CHARACTER_PATTERN, " ", sentence)
 
-        best_scores: list[tuple[int, float]] = [(0, 0.0)] * (sentence_length + 1)
-        best_starts: list[int] = [0] * (sentence_length + 1)
-        best_tokens: list[str | None] = [None] * (sentence_length + 1)
-        for end in range(1, sentence_length + 1):
-            best_scores[end] = best_scores[end - 1]
-            best_starts[end] = end - 1
+        candidate_tokens = self._get_possible_tokens(
+            sentence=sentence, sentence_initial_positions=sentence_initial_positions
+        )
+        last_candidate_end = candidate_tokens[-1][1]
 
-            for start in range(max(0, end - self.longest_token_length), end):
-                substring = sentence[start:end]
+        best_scores: list[tuple[int, float]] = [(0, 0.0)] * (last_candidate_end + 1)
+        best_starts: list[int] = [0] * (last_candidate_end + 1)
+        best_tokens: list[str | None] = [None] * (last_candidate_end + 1)
+        last_token_end: int = 0
+        for start, end, token in candidate_tokens:
+            if end != last_token_end:
+                for skipped_end in range(last_token_end + 1, end + 1):
+                    best_scores[skipped_end] = best_scores[last_token_end]
+                    best_starts[skipped_end] = last_token_end
+                last_token_end = end
 
-                if start in sentence_initial_positions:
-                    possible_tokens = (
-                        [substring, substring[0].lower() + substring[1:]]
-                        if start in sentence_initial_positions
-                        else [substring]
-                    )
-                    candidate_tokens = [
-                        token
-                        for token in possible_tokens
-                        if token in self.token_to_log_probability
-                    ]
-                    if not candidate_tokens:
-                        continue
-                    token = max(
-                        candidate_tokens, key=self.token_to_log_probability.__getitem__
-                    )
-                else:
-                    if substring not in self.token_to_log_probability:
-                        continue
-                    token = substring
+            if (start) in sentence_initial_positions:
+                token_variations = [token, token[0].lower() + token[1:]]
+                valid_tokens = [
+                    token_variation
+                    for token_variation in token_variations
+                    if token_variation in self.token_to_log_probability
+                ]
+                if not valid_tokens:
+                    continue
+                token = max(valid_tokens, key=self.token_to_log_probability.__getitem__)
 
-                explained_characters, log_probability = best_scores[start]
-                score = (
-                    explained_characters + end - start,
-                    log_probability + self.token_to_log_probability[token],
-                )
+            explained_characters, log_probability = best_scores[start]
+            score = (
+                explained_characters + end - start,
+                log_probability + self.token_to_log_probability[token],
+            )
 
-                if score > best_scores[end]:
-                    best_scores[end] = score
-                    best_starts[end] = start
-                    best_tokens[end] = token
+            if score > best_scores[end]:
+                best_scores[end] = score
+                best_starts[end] = start
+                best_tokens[end] = token
 
         token_spans: list[tuple[int, int, str]] = []
-        position = sentence_length
+        position = last_candidate_end
         while position > 0:
             token = best_tokens[position]
             start = best_starts[position]
