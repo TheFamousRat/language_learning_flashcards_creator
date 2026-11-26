@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Hashable
 from functools import cached_property
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pandas
@@ -97,7 +97,7 @@ class WordFrequencies:
         )
 
     def _get_word_to_value_dict(self, column_name: str) -> dict[str, Any]:
-        return self.frequencies_df[column_name].to_dict()
+        return cast(dict[str, Any], self.frequencies_df[column_name].to_dict())
 
     @cached_property
     def longest_word_length(self) -> int:

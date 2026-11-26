@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from multiprocessing import Pool
+from typing import cast
 
 import numpy as np
 import pandas
@@ -101,7 +102,7 @@ class SentenceFilterer:
             if group_size > self.config.max_sentences_count_per_new_word:
                 kept_indices = self._get_filtered_similar_sentences_indices(
                     sentences_group_words=sentences_group[SENTENCES_WORDS_COL_NAME],
-                    group_word=group_word,
+                    group_word=cast(str, group_word),
                 )
 
             filtered_sentences_indexes = filtered_sentences_indexes.append(kept_indices)

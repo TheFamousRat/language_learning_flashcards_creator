@@ -94,11 +94,11 @@ class ViterbiTokenizer:
         token_spans: list[tuple[int, int, str]] = []
         position = last_candidate_end
         while position > 0:
-            token = best_tokens[position]
-            start = best_starts[position]
-            if token is not None:
-                token_spans.append((start, position, token))
-            position = start
+            best_token = best_tokens[position]
+            best_start = best_starts[position]
+            if best_token is not None:
+                token_spans.append((best_start, position, best_token))
+            position = best_start
 
         return token_spans[::-1]
 
