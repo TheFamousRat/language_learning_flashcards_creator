@@ -1,11 +1,18 @@
 from collections import defaultdict
+from typing import Any
 
 import pandas
 import pytest
 
 from deck_generation.deck_generation.config import SentenceFilteringConfig
+from deck_generation.io.sentences_dataset import SentencesDataset
+from deck_generation.io.word_frequencies import WordFrequencies
 from deck_generation.preprocessing.sentence_filterer import SentenceFilterer
-from deck_generation.preprocessing.sentences_dataset import SentencesDataset
+
+
+class DummyWordFrequencies(WordFrequencies):
+    def _get_word_to_value_dict(self, column_name: str) -> dict[str, Any]:
+        return defaultdict(lambda: 1)
 
 
 @pytest.mark.parametrize(
@@ -86,7 +93,7 @@ def test_it_produces_the_expected_sentences_when_filtering_groups(
     )
     filterer = SentenceFilterer(
         sentences_dataset=dummy_dataset,
-        word_to_freq=defaultdict(lambda: 1),
+        word_frequencies=DummyWordFrequencies(frequencies_df=pandas.DataFrame([])),
         config=config,
     )
     sentences_group_words = pandas.Series(input_sentence_words)

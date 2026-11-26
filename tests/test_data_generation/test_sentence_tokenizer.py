@@ -1,5 +1,6 @@
 import pytest
 
+from deck_generation.io.word_frequencies import WordFrequencies
 from deck_generation.preprocessing.viterbi_tokenizer import ViterbiTokenizer
 from tests.dummy_word_frequencies import (
     CHINESE_WORD_FREQUENCIES,
@@ -10,7 +11,7 @@ from tests.dummy_word_frequencies import (
 
 
 @pytest.mark.parametrize(
-    "sentence, word_frequencies, expected_tokens",
+    "sentence, word_to_frequency, expected_tokens",
     [
         pytest.param(
             "Je ne sais pas.",
@@ -392,10 +393,11 @@ from tests.dummy_word_frequencies import (
 )
 def test_it_tokenizes_sentences_from_a_frequency_dictionary_as_expected(
     sentence: str,
-    word_frequencies: dict[str, int],
+    word_to_frequency: dict[str, int],
     expected_tokens: list[str],
 ) -> None:
-    tokenizer = ViterbiTokenizer.from_token_frequencies(
-        token_frequencies=word_frequencies
+    word_frequencies = WordFrequencies.from_word_to_frequency_dict(
+        word_to_frequency=word_to_frequency
     )
+    tokenizer = ViterbiTokenizer(word_frequencies=word_frequencies)
     assert tokenizer.tokenize_sentence(sentence=sentence) == expected_tokens

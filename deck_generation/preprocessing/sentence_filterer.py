@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import logging
 from multiprocessing import Pool
-from pathlib import Path
 
 import numpy as np
 import pandas
@@ -14,7 +13,8 @@ from deck_generation.constants import (
     SENTENCES_WORDS_COL_NAME,
 )
 from deck_generation.deck_generation.config import SentenceFilteringConfig
-from deck_generation.preprocessing.sentences_dataset import SentencesDataset
+from deck_generation.io.sentences_dataset import SentencesDataset
+from deck_generation.io.word_frequencies import WordFrequencies
 from deck_generation.preprocessing.viterbi_tokenizer import ViterbiTokenizer
 
 _logger = logging.getLogger(name=__name__)
@@ -25,36 +25,12 @@ class SentenceFilterer:
     def __init__(
         self,
         sentences_dataset: SentencesDataset,
-        word_to_freq: dict[str, int],
+        word_frequencies: WordFrequencies,
         config: SentenceFilteringConfig,
     ) -> None:
         self.sentences_dataset = sentences_dataset
-        self.word_to_freq = word_to_freq
+        self.word_frequencies = word_frequencies
         self.config = config
-
-    @classmethod
-    def from_dataset(
-        cls,
-        sentences_dataset: SentencesDataset,
-        word_frequency_file_path: Path,
-        config: SentenceFilteringConfig,
-    ) -> SentenceFilterer:
-        word_freq_df = pandas.read_csv(
-            filepath_or_buffer=word_frequency_file_path, sep=" ", names=["Word", "freq"]
-        )
-        word_freq_df["Word"] = word_freq_df["Word"].astype(str)
-        word_freq_df["freq"] = word_freq_df["freq"].astype(int)
-        word_freq_df = word_freq_df.dropna()
-
-        word_to_freq: dict[str, int] = dict(
-            zip(word_freq_df["Word"], word_freq_df["freq"])
-        )
-
-        return SentenceFilterer(
-            sentences_dataset=sentences_dataset,
-            word_to_freq=word_to_freq,
-            config=config,
-        )
 
     def _get_filtered_similar_sentences_indices(
         self, sentences_group_words: pandas.Series, group_word: str
@@ -75,7 +51,9 @@ class SentenceFilterer:
         for sentence_idx, sentence_words in enumerate(sentences_unique_words):
             for word in sentence_words:
                 word_idx = word_to_idx[word]
-                word_weight = 1.0 / np.sqrt(self.word_to_freq[word])
+                word_weight = 1.0 / np.sqrt(
+                    self.word_frequencies.word_to_frequency[word]
+                )
                 weights_matrix[sentence_idx, word_idx] = word_weight
 
         intersection_mat = weights_matrix @ weights_matrix.T
@@ -132,7 +110,10 @@ class SentenceFilterer:
 
     def _get_rarest_word(self, sentences_words: pandas.Series) -> pandas.DataFrame:
         def _get_nth_rarest_word(words_list: list[str]) -> tuple[str, int]:
-            word_to_freq = {word: self.word_to_freq[word] for word in words_list}
+            word_to_freq = {
+                word: self.word_frequencies.word_to_frequency[word]
+                for word in words_list
+            }
             word_frequency_sorted = sorted(
                 word_to_freq.items(), key=lambda item: item[1]
             )
@@ -166,9 +147,7 @@ class SentenceFilterer:
         sentences_df = sentences_df[~duplicates_rows_mask]
 
         _logger.info("   Tokenizing entries...")
-        tokenizer = ViterbiTokenizer.from_token_frequencies(
-            token_frequencies=self.word_to_freq
-        )
+        tokenizer = ViterbiTokenizer(word_frequencies=self.word_frequencies)
         with Pool(processes=8) as pool:
             split_words_list = list(
                 tqdm.tqdm(

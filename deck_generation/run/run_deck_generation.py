@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-from pathlib import Path
 
 import pandas
 
@@ -20,11 +19,12 @@ from deck_generation.deck_generation.note_models import (
     ReadingNoteModel,
     TranslatingNoteModel,
 )
-from deck_generation.preprocessing.sentences_dataset import (
+from deck_generation.io.sentences_dataset import (
     DatasetIndex,
     DatasetLoadingConfig,
     SentencesDataset,
 )
+from deck_generation.io.word_frequencies import WordFrequencies
 
 logging.basicConfig()
 
@@ -33,6 +33,14 @@ _logger.setLevel(level=logging.DEBUG)
 
 
 def main() -> None:
+    word_frequencies = WordFrequencies.from_file(
+        word_frequencies_file=SOURCE_DATA_DIR / "it_fr/word_freq_it.csv",
+        sep=" ",
+        has_header=False,
+        words_column=0,
+        frequencies_column=1,
+    )
+
     tatoeba_dataset = SentencesDataset.from_loading_config(
         loading_config=DatasetLoadingConfig(
             source_sentences_file_path=SOURCE_DATA_DIR
@@ -75,7 +83,7 @@ def main() -> None:
         deck_name="Deck français-italien",
         deck_output_folder=GENERATED_DECK_DATA_DIR,
         sentences_dataset=full_dataset,
-        word_frequency_file_path=Path("data/it_fr/word_freq_it.csv"),
+        word_frequencies=word_frequencies,
         target_language_code="it",
         translated_language_code="fr",
         config=DeckGeneratorConfig(

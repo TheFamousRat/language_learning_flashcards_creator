@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-import math
 import re
 
 import regex
+
+from deck_generation.io.word_frequencies import WordFrequencies
 
 
 class ViterbiTokenizer:
@@ -15,27 +16,8 @@ class ViterbiTokenizer:
     OPENING_CHARACTERS = "\"'«»“”„‘’‹›¿¡([{<-–—―"
     NON_SPACE_CHARACTERS = re.compile(r"\S+")
 
-    def __init__(
-        self, token_to_log_probability: dict[str, float], longest_token_length: int
-    ) -> None:
-        self.token_to_log_probability = token_to_log_probability
-        self.longest_token_length = longest_token_length
-
-    @classmethod
-    def from_token_frequencies(
-        cls, token_frequencies: dict[str, int]
-    ) -> ViterbiTokenizer:
-        total_log_frequency = math.log(sum(token_frequencies.values()))
-        token_to_log_probability = {
-            token: math.log(frequency) - total_log_frequency
-            for token, frequency in token_frequencies.items()
-        }
-        longest_token_length = max(map(len, token_frequencies))
-
-        return ViterbiTokenizer(
-            token_to_log_probability=token_to_log_probability,
-            longest_token_length=longest_token_length,
-        )
+    def __init__(self, word_frequencies: WordFrequencies) -> None:
+        self.token_to_log_probability = word_frequencies.word_to_log_probability
 
     def _find_sentence_initial_positions(self, sentence: str) -> set[int]:
         sentence_initial_positions: set[int] = set()

@@ -5,3 +5,4 @@ generated_deck_data/*
 data/*
 dist/*
 .coverage
+*.lprof

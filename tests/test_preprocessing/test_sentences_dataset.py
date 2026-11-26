@@ -4,7 +4,7 @@ import pandas
 import pytest
 from pandas.testing import assert_frame_equal
 
-from deck_generation.preprocessing.sentences_dataset import (
+from deck_generation.io.sentences_dataset import (
     DatasetIndex,
     DatasetLoadingConfig,
     SentencesDataset,
