@@ -15,12 +15,8 @@ import plotly.express as px  # type: ignore[import-untyped]
 
 from deck_generation.constants import (
     AUDIO_FILE_COL_NAME,
-    RAREST_WORD_COL_NAME,
-    RAREST_WORD_FREQ_COL_NAME,
-    SENTENCES_WORDS_COL_NAME,
     TARGET_ID_COL_NAME,
     TARGET_SENTENCE_COL_NAME,
-    TRANSLATED_SENTENCE_COL_NAME,
 )
 from deck_generation.data_inference.kokoro_sentence_audio_generator import (
     KokoroSentenceAudioGenerator,
@@ -42,8 +38,8 @@ class AnkiDeckGenerator:
         self,
         deck_name: str,
         deck_output_folder: Path,
-        sentences_filterer: SentenceFilterer,
         sentences_dataset: SentencesDataset,
+        word_frequencies: WordFrequencies,
         config: DeckGeneratorConfig,
         translated_language_code: str,
         target_language_code: str,
@@ -54,7 +50,11 @@ class AnkiDeckGenerator:
         self.audio_files_folder_path = self.deck_output_folder / "audio"
         self.config_file = self.deck_output_folder / "used_config.json"
 
-        self.sentences_filterer = sentences_filterer
+        self.sentences_filterer = SentenceFilterer(
+            sentences_dataset=sentences_dataset,
+            word_frequencies=word_frequencies,
+            config=config.sentence_filtering_config,
+        )
         self.sentences_dataset = sentences_dataset
 
         self.config = config
@@ -65,34 +65,6 @@ class AnkiDeckGenerator:
 
         self.translated_language_code = translated_language_code
         self.target_language_code = target_language_code
-
-    @classmethod
-    def from_dataset(
-        cls,
-        deck_name: str,
-        deck_output_folder: Path,
-        sentences_dataset: SentencesDataset,
-        word_frequencies: WordFrequencies,
-        config: DeckGeneratorConfig,
-        translated_language_code: str,
-        target_language_code: str,
-    ) -> AnkiDeckGenerator:
-        # TODO: Ajouter logique pour traduire les phrases automatiquement si elles n'en ont pas déjà
-        filterer = SentenceFilterer(
-            sentences_dataset=sentences_dataset,
-            word_frequencies=word_frequencies,
-            config=config.sentence_filtering_config,
-        )
-
-        return AnkiDeckGenerator(
-            deck_name=deck_name,
-            deck_output_folder=deck_output_folder,
-            sentences_filterer=filterer,
-            sentences_dataset=sentences_dataset,
-            config=config,
-            translated_language_code=translated_language_code,
-            target_language_code=target_language_code,
-        )
 
     def _generate_audio_files(
         self,
@@ -130,31 +102,17 @@ class AnkiDeckGenerator:
                     data_class=DeckGeneratorConfig, data=json.load(fp=f)
                 )
 
-        # TODO: Add condition to check whether the data needs to be regenerated or not
-        sentences_df = self.sentences_filterer.get_filtered_sentences_df()
+        self.sentences_dataset.sentences_df = (
+            self.sentences_filterer.get_filtered_sentences_df()
+        )
 
+        # TODO: Ajouter logique pour traduire les phrases automatiquement si elles n'en ont pas déjà
+        # TODO: Ajouter logique pour détecter quelles phrases ont besoin de génération de données (traductions, phrases...)
         self._generate_audio_files(
             sentences_df=sentences_df, previous_config=previous_config
         )
 
-        # TODO: Make method for that in SentencesDataset
-        sentences_df[
-            [
-                TARGET_ID_COL_NAME,
-                TARGET_SENTENCE_COL_NAME,
-                TRANSLATED_SENTENCE_COL_NAME,
-                SENTENCES_WORDS_COL_NAME,
-                RAREST_WORD_COL_NAME,
-                RAREST_WORD_FREQ_COL_NAME,
-                AUDIO_FILE_COL_NAME,
-            ]
-        ].to_json(
-            path_or_buf=self.deck_sentences_data_file_path,
-            force_ascii=False,
-            indent=1,
-            orient="records",
-        )
-
+        # TODO: Add logic to check whether the data needs to be regenerated or not
         with open(file=self.deck_output_folder / "used_config.json", mode="w") as f:
             json.dump(obj=asdict(self.config), fp=f, indent=4)
 

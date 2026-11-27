@@ -33,6 +33,7 @@ _logger.setLevel(level=logging.DEBUG)
 
 
 def main() -> None:
+
     word_frequencies = WordFrequencies.from_file(
         word_frequencies_file=SOURCE_DATA_DIR / "it_fr/word_freq_it.csv",
         sep=" ",
@@ -79,7 +80,7 @@ def main() -> None:
 
     full_dataset = tatoeba_dataset + mozilla_dataset
 
-    deck_generator = AnkiDeckGenerator.from_dataset(
+    deck_generator = AnkiDeckGenerator(
         deck_name="Deck français-italien",
         deck_output_folder=GENERATED_DECK_DATA_DIR,
         sentences_dataset=full_dataset,
@@ -110,8 +111,8 @@ def main() -> None:
         ),
     )
 
-    deck_generator.sentences_filterer.get_filtered_sentences_df()
-    # deck_generator.make_deck()
+    # deck_generator.sentences_filterer.get_filtered_sentences_df()
+    deck_generator.make_deck()
 
 
 if __name__ == "__main__":

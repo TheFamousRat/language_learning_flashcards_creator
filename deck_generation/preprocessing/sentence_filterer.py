@@ -76,6 +76,7 @@ class SentenceFilterer:
 
         remaining_indices = sentences_group_words.index[kept_indices_mask]
         if len(remaining_indices) > self.config.max_sentences_count_per_new_word:
+            # TODO: Don't pick the longest sentences, but rather sentences with length coherent to the rarity of their word
             remaining_sentences_by_length = (
                 sentences_group_words[remaining_indices]
                 .apply(len)

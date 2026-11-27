@@ -10,6 +10,7 @@ import pandas
 
 
 class WordFrequencies:
+    # TODO: Add tests
     WORD_COLUMN = "word"
     FREQUENCY_COLUMN = "frequency"
     LOG_PROBABILITY_COLUMN = "log_probability"
@@ -20,6 +21,7 @@ class WordFrequencies:
 
     @classmethod
     def _from_frequencies_df(cls, frequencies_df: pandas.DataFrame) -> WordFrequencies:
+        # TODO: Add filtering of suspicious words (eg contains some characters never seen in words)
         frequencies_df[cls.WORD_COLUMN] = frequencies_df[cls.WORD_COLUMN].astype(str)
         frequencies_df[cls.FREQUENCY_COLUMN] = frequencies_df[
             cls.FREQUENCY_COLUMN
