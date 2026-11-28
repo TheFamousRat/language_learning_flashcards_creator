@@ -4,13 +4,7 @@ from pathlib import Path
 import genanki  # type: ignore[import-untyped]
 import pandas
 
-from deck_generation.constants import (
-    AUDIO_FILE_COL_NAME,
-    RAREST_WORD_COL_NAME,
-    SENTENCES_WORDS_COL_NAME,
-    TARGET_SENTENCE_COL_NAME,
-    TRANSLATED_SENTENCE_COL_NAME,
-)
+from deck_generation.io.sentences_dataset import SentencesDataset
 
 
 @dataclass(frozen=True)
@@ -45,16 +39,16 @@ class NoteModel:
         assert self.model_fields is not None
         wiki_hyperlinks: list[str] = [
             f'<a href="https://{translated_language_code}.wiktionary.org/wiki/{word if word_idx > 0 else word.lower()}#{target_language_code}">{word}</a>'
-            for sentence in row[SENTENCES_WORDS_COL_NAME]
+            for sentence in row[SentencesDataset.SENTENCES_WORDS_COL_NAME]
             for word_idx, word in enumerate(sentence)
         ]
 
         return genanki.Note(
             model=self.model_fields.model,
             fields=[
-                row[TARGET_SENTENCE_COL_NAME],
-                row[TRANSLATED_SENTENCE_COL_NAME],
-                f"[sound:{Path(row[AUDIO_FILE_COL_NAME]).name}]",
+                row[SentencesDataset.ORIGINAL_SENTENCES_COLUMN],
+                row[SentencesDataset.TRANSLATED_SENTENCES_COLUMN],
+                f"[sound:{Path(row[SentencesDataset.SENTENCES_AUDIO_COLUMN]).name}]",
                 " ".join(wiki_hyperlinks),
             ],
         )
@@ -215,7 +209,9 @@ class TranslatingNoteModel(NoteModel):
 
     def get_valid_sentence_masks(self, sentences_df: pandas.DataFrame) -> list[bool]:
         word_introduction_count = (
-            sentences_df.groupby(RAREST_WORD_COL_NAME, sort=False)[RAREST_WORD_COL_NAME]
+            sentences_df.groupby(SentencesDataset.RAREST_WORD_COL_NAME, sort=False)[
+                SentencesDataset.RAREST_WORD_COL_NAME
+            ]
             .rolling(window=2, min_periods=1)
             .count()
             .astype(int)

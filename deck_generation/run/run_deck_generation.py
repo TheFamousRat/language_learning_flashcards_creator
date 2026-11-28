@@ -78,7 +78,7 @@ def main() -> None:
         )
     )
 
-    full_dataset = tatoeba_dataset + mozilla_dataset
+    full_dataset = tatoeba_dataset  # + mozilla_dataset
 
     deck_generator = AnkiDeckGenerator(
         deck_name="Deck français-italien",
@@ -89,6 +89,7 @@ def main() -> None:
         translated_language_code="fr",
         config=DeckGeneratorConfig(
             sentence_filtering_config=SentenceFilteringConfig(
+                rarest_word_rank=1,
                 min_word_count=4,
                 max_word_count=20,
                 max_sentences_count_per_new_word=2,

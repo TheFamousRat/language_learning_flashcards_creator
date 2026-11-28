@@ -8,11 +8,6 @@ import numpy as np
 import pandas
 import tqdm
 
-from deck_generation.constants import (
-    RAREST_WORD_COL_NAME,
-    RAREST_WORD_FREQ_COL_NAME,
-    SENTENCES_WORDS_COL_NAME,
-)
 from deck_generation.deck_generation.config import SentenceFilteringConfig
 from deck_generation.io.sentences_dataset import SentencesDataset
 from deck_generation.io.word_frequencies import WordFrequencies
@@ -76,22 +71,31 @@ class SentenceFilterer:
 
         remaining_indices = sentences_group_words.index[kept_indices_mask]
         if len(remaining_indices) > self.config.max_sentences_count_per_new_word:
-            # TODO: Don't pick the longest sentences, but rather sentences with length coherent to the rarity of their word
-            remaining_sentences_by_length = (
-                sentences_group_words[remaining_indices]
-                .apply(len)
-                .sort_values(ascending=False)
-            )
-            remaining_indices = remaining_sentences_by_length.index[
-                : self.config.max_sentences_count_per_new_word
+            remaining_sentences_by_length = sentences_group_words[
+                remaining_indices
+            ].str.len()
+            word_quantile = self.word_frequencies.word_to_cumulative_distribution[
+                group_word
             ]
+            word_length_quantile = sentences_group_words.str.len().quantile(
+                word_quantile
+            )
+
+            remaining_indices = (
+                (remaining_sentences_by_length - word_length_quantile)
+                .abs()
+                .sort_values()
+                .index[: self.config.max_sentences_count_per_new_word]
+            )
 
         return remaining_indices
 
     def _get_filtered_group_sentences_indices(
         self, sentences_df: pandas.DataFrame
     ) -> pandas.Index:
-        sentences_groups_by_rarest_word = sentences_df.groupby(RAREST_WORD_COL_NAME)
+        sentences_groups_by_rarest_word = sentences_df.groupby(
+            SentencesDataset.RAREST_WORD_COL_NAME
+        )
         filtered_sentences_indexes = pandas.Index([])
         for group_word, sentences_group in tqdm.tqdm(
             sentences_groups_by_rarest_word,
@@ -102,7 +106,9 @@ class SentenceFilterer:
 
             if group_size > self.config.max_sentences_count_per_new_word:
                 kept_indices = self._get_filtered_similar_sentences_indices(
-                    sentences_group_words=sentences_group[SENTENCES_WORDS_COL_NAME],
+                    sentences_group_words=sentences_group[
+                        SentencesDataset.SENTENCES_WORDS_COL_NAME
+                    ],
                     group_word=cast(str, group_word),
                 )
 
@@ -164,20 +170,25 @@ class SentenceFilterer:
                 )
             )
 
-        sentences_df[SENTENCES_WORDS_COL_NAME] = split_words_list
+        sentences_df[SentencesDataset.SENTENCES_WORDS_COL_NAME] = split_words_list
 
         _logger.info("   Removing entries out of word count range...")
-        sentences_lengths = sentences_df[SENTENCES_WORDS_COL_NAME].apply(len)
+        sentences_lengths = sentences_df[
+            SentencesDataset.SENTENCES_WORDS_COL_NAME
+        ].apply(len)
         sentences_length_mask = (sentences_lengths >= self.config.min_word_count) & (
             sentences_lengths <= self.config.max_word_count
         )
         sentences_df = sentences_df[sentences_length_mask]
 
         _logger.info("   Ranking sentences by difficulty...")
-        sentences_df[[RAREST_WORD_COL_NAME, RAREST_WORD_FREQ_COL_NAME]] = (
-            self._get_rarest_word(
-                sentences_words=sentences_df[SENTENCES_WORDS_COL_NAME]
-            )
+        sentences_df[
+            [
+                SentencesDataset.RAREST_WORD_COL_NAME,
+                SentencesDataset.RAREST_WORD_FREQ_COL_NAME,
+            ]
+        ] = self._get_rarest_word(
+            sentences_words=sentences_df[SentencesDataset.SENTENCES_WORDS_COL_NAME]
         )
 
         _logger.info("   Removing similar sentences...")
@@ -185,7 +196,11 @@ class SentenceFilterer:
             sentences_df=sentences_df
         )
         sentences_df = sentences_df.loc[filtered_sentences_indexes].sort_values(
-            [RAREST_WORD_FREQ_COL_NAME, RAREST_WORD_COL_NAME], ascending=False
+            [
+                SentencesDataset.RAREST_WORD_FREQ_COL_NAME,
+                SentencesDataset.RAREST_WORD_COL_NAME,
+            ],
+            ascending=False,
         )
 
         _logger.info(

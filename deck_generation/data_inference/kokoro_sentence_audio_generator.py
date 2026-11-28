@@ -35,9 +35,8 @@ class KokoroSentenceAudioGenerator:
 
     def generate_sentences_audio(
         self,
-        sentences: list[str],
-        sentences_ids: list[int],
-        sentences_paths: list[str],
+        sentences: pandas.Series,
+        sentences_paths: pandas.Series,
         overwrite_existing_files: bool,
     ) -> None:
         _logger.info(f"Received {len(sentences)} sentences to generate audio for...")
@@ -49,10 +48,9 @@ class KokoroSentenceAudioGenerator:
             data={
                 "sentences": sentences,
                 "paths": sentences_paths,
-                "ids": sentences_ids,
             }
         )
-        sentences_df["voice"] = sentences_df["ids"] % len(self.config.voices)
+        sentences_df["voice"] = sentences_df.index % len(self.config.voices)
 
         if not overwrite_existing_files:
             existing_sentences_file_mask = sentences_df["paths"].apply(

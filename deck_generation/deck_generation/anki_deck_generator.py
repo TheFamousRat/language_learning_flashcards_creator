@@ -13,11 +13,6 @@ import numpy as np
 import pandas
 import plotly.express as px  # type: ignore[import-untyped]
 
-from deck_generation.constants import (
-    AUDIO_FILE_COL_NAME,
-    TARGET_ID_COL_NAME,
-    TARGET_SENTENCE_COL_NAME,
-)
 from deck_generation.data_inference.kokoro_sentence_audio_generator import (
     KokoroSentenceAudioGenerator,
 )
@@ -66,32 +61,49 @@ class AnkiDeckGenerator:
         self.translated_language_code = translated_language_code
         self.target_language_code = target_language_code
 
-    def _generate_audio_files(
+    def _generate_missing_translations(self) -> None:
+        # TODO
+        missing_translation_row_indexes = self.sentences_dataset.sentences_df.index[
+            self.sentences_dataset.translated_sentences.isna()
+        ]
+        sentences_without_translation = self.sentences_dataset.original_sentences[
+            missing_translation_row_indexes
+        ]
+
+    def _generate_missing_audio_files(
         self,
-        sentences_df: pandas.DataFrame,
-        previous_config: DeckGeneratorConfig | None,
     ) -> None:
         if not self.audio_files_folder_path.exists():
             self.audio_files_folder_path.mkdir(parents=True)
 
-        configs_mismatch: bool = (
-            True
-            if previous_config is None
-            else (
-                previous_config.audio_generation_config
-                != self.config.audio_generation_config
-            )
-        )
+        missing_audio_row_indexes = self.sentences_dataset.sentences_df.index[
+            self.sentences_dataset.sentences_audio.isna()
+        ]
+        sentences_without_audio = self.sentences_dataset.original_sentences[
+            missing_audio_row_indexes
+        ]
 
-        sentences_df[AUDIO_FILE_COL_NAME] = sentences_df[TARGET_ID_COL_NAME].apply(
-            lambda sentence_id: str(self.audio_files_folder_path / f"{sentence_id}.mp3")
+        self.sentences_dataset.sentences_df.loc[
+            missing_audio_row_indexes, SentencesDataset.SENTENCES_AUDIO_COLUMN
+        ] = self.sentences_dataset.sentences_df.loc[missing_audio_row_indexes].apply(
+            lambda x: str(
+                self.audio_files_folder_path
+                / self.sentences_dataset.loading_config_by_dataset_index[
+                    x[SentencesDataset.DATASET_INDEX_COLUMN]
+                ].source_sentences_file_path.stem
+                / f"{x[SentencesDataset.ORIGINAL_FILE_ROWS_COLUMN]}.mp3"
+            ),
+            axis=1,
         )
 
         self.audio_generator.generate_sentences_audio(
-            sentences=cast(list[str], sentences_df[TARGET_SENTENCE_COL_NAME].tolist()),
-            sentences_ids=cast(list[int], sentences_df[TARGET_ID_COL_NAME].tolist()),
-            sentences_paths=cast(list[str], sentences_df[AUDIO_FILE_COL_NAME].tolist()),
-            overwrite_existing_files=configs_mismatch,
+            sentences=self.sentences_dataset.original_sentences[
+                missing_audio_row_indexes
+            ],
+            sentences_paths=self.sentences_dataset.sentences_audio[
+                missing_audio_row_indexes
+            ],
+            overwrite_existing_files=True,  # TODO: Add again check that audio configs mismatch or not
         )
 
     def generate_deck_data(self) -> None:
@@ -106,11 +118,8 @@ class AnkiDeckGenerator:
             self.sentences_filterer.get_filtered_sentences_df()
         )
 
-        # TODO: Ajouter logique pour traduire les phrases automatiquement si elles n'en ont pas déjà
-        # TODO: Ajouter logique pour détecter quelles phrases ont besoin de génération de données (traductions, phrases...)
-        self._generate_audio_files(
-            sentences_df=sentences_df, previous_config=previous_config
-        )
+        self._generate_missing_translations()
+        self._generate_missing_audio_files()
 
         # TODO: Add logic to check whether the data needs to be regenerated or not
         with open(file=self.deck_output_folder / "used_config.json", mode="w") as f:

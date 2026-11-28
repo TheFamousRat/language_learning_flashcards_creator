@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+import numpy as np
 import pandas
 
 DatasetIndex = int
@@ -26,8 +27,13 @@ class SentencesDataset:
     ORIGINAL_SENTENCES_COLUMN = "original_sentences"
     TRANSLATED_SENTENCES_COLUMN = "translated_sentences"
     SENTENCES_AUDIO_COLUMN = "original_sentences_audio"
-    _DATASET_INDEX_COLUMN = "dataset_index"
-    _ORIGINAL_FILE_ROWS_COLUMN = "original_file_row"
+
+    SENTENCES_WORDS_COL_NAME = "sentences_words"
+    RAREST_WORD_COL_NAME = "rarest_word"
+    RAREST_WORD_FREQ_COL_NAME = "rarest_word_freq"
+
+    DATASET_INDEX_COLUMN = "dataset_index"
+    ORIGINAL_FILE_ROWS_COLUMN = "original_file_row"
 
     def __init__(
         self,
@@ -42,7 +48,7 @@ class SentencesDataset:
         return self.sentences_df[self.ORIGINAL_SENTENCES_COLUMN]
 
     @property
-    def translated_sentences(self) -> pandas.Series[str] | None:
+    def translated_sentences(self) -> pandas.Series[str]:
         def get_translations_column(config: DatasetLoadingConfig) -> Hashable | None:
             return config.translated_sentences_column
 
@@ -52,7 +58,7 @@ class SentencesDataset:
         )
 
     @property
-    def sentences_audio(self) -> pandas.Series[str] | None:
+    def sentences_audio(self) -> pandas.Series[str]:
         def get_audio_column(config: DatasetLoadingConfig) -> Hashable | None:
             return config.audio_files_column
 
@@ -74,10 +80,14 @@ class SentencesDataset:
         column_generator_field: (
             Callable[[DatasetLoadingConfig], ColumnGenerator | None] | None
         ) = None,
-    ) -> pandas.Series | None:
-        # TODO: Cache already loaded series by index
-        loaded_series: list[pandas.Series] = []
-        unique_dataset_indices = self.sentences_df[self._DATASET_INDEX_COLUMN].unique()
+    ) -> pandas.Series:
+        # TODO: Cache which datasets have already attempted to load their data
+        if column_name not in self.sentences_df.columns:
+            self.sentences_df[column_name] = pandas.Series(
+                dtype=str
+            )  # TODO: Make type customizable
+
+        unique_dataset_indices = self.sentences_df[self.DATASET_INDEX_COLUMN].unique()
         for dataset_index in unique_dataset_indices:
             dataset_config = self.loading_config_by_dataset_index[dataset_index]
 
@@ -92,24 +102,20 @@ class SentencesDataset:
                 else column_generator_field(dataset_config)
             )
 
+            loaded_series: pandas.Series | None = None
             if column_in_file is not None:
                 loaded_column = self.load_new_dataset_dataframe_columns(
                     dataset_index=dataset_index, columns_to_load=[column_in_file]
                 )[column_in_file]
-                loaded_series.append(loaded_column)
+                loaded_series = loaded_column
             elif column_generator is not None:
                 generated_column = column_generator(dataset_index, self)
-                loaded_series.append(generated_column)
+                loaded_series = generated_column
 
-        if len(loaded_series) > 0:
-            self.sentences_df[column_name] = pandas.concat(loaded_series)
+            if loaded_series is not None:
+                self.sentences_df[column_name] = loaded_series
 
-        column_content = (
-            None
-            if column_name not in self.sentences_df.columns
-            else self.sentences_df[column_name]
-        )
-        return column_content
+        return self.sentences_df[column_name]
 
     def __len__(self) -> int:
         return len(self.sentences_df)
@@ -120,7 +126,7 @@ class SentencesDataset:
         loading_config = self.loading_config_by_dataset_index[dataset_index]
 
         dataset_of_index = self.get_dataset_rows(index=dataset_index)
-        dataset_rows = dataset_of_index[self._ORIGINAL_FILE_ROWS_COLUMN].sort_values()
+        dataset_rows = dataset_of_index[self.ORIGINAL_FILE_ROWS_COLUMN].sort_values()
 
         loaded_rows = self._load_columns_from_dataframe_file(
             dataframe_file=loading_config.source_sentences_file_path,
@@ -179,8 +185,8 @@ class SentencesDataset:
             columns_to_load=[loading_config.original_sentences_column],
         )
         sentences_df.columns = [cls.ORIGINAL_SENTENCES_COLUMN]
-        sentences_df[cls._ORIGINAL_FILE_ROWS_COLUMN] = sentences_df.index
-        sentences_df[cls._DATASET_INDEX_COLUMN] = 0
+        sentences_df[cls.ORIGINAL_FILE_ROWS_COLUMN] = sentences_df.index
+        sentences_df[cls.DATASET_INDEX_COLUMN] = 0
 
         return SentencesDataset(
             sentences_df=sentences_df,
@@ -188,7 +194,7 @@ class SentencesDataset:
         )
 
     def get_dataset_rows(self, index: DatasetIndex) -> pandas.DataFrame:
-        return self.sentences_df[self.sentences_df[self._DATASET_INDEX_COLUMN] == index]
+        return self.sentences_df[self.sentences_df[self.DATASET_INDEX_COLUMN] == index]
 
     def __add__(self, other: SentencesDataset) -> SentencesDataset:
         reindex_sentences_df: list[pandas.DataFrame] = []
@@ -204,10 +210,10 @@ class SentencesDataset:
                 merged_loading_configs_by_index[max_idx] = sub_dataset_config
 
                 subdataset_df = dataset_to_merge.sentences_df[
-                    dataset_to_merge.sentences_df[self._DATASET_INDEX_COLUMN]
+                    dataset_to_merge.sentences_df[self.DATASET_INDEX_COLUMN]
                     == sub_dataset_index
                 ]
-                subdataset_df[self._DATASET_INDEX_COLUMN] = max_idx
+                subdataset_df[self.DATASET_INDEX_COLUMN] = max_idx
                 reindex_sentences_df.append(subdataset_df)
 
                 max_idx += 1

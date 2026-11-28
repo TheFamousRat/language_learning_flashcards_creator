@@ -81,6 +81,39 @@ def sentences_dataset_with_relative_audio(
     return dataset
 
 
+def test_it_makes_a_column_full_of_nans_if_no_data_is_loaded(
+    sentences_dataset_with_translation: SentencesDataset,
+    sentences_dataset_with_relative_audio: SentencesDataset,
+) -> None:
+    sentences_dataset_with_translation.translated_sentences
+    sentences_dataset_with_translation.sentences_audio
+    assert (
+        SentencesDataset.TRANSLATED_SENTENCES_COLUMN
+        in sentences_dataset_with_translation.sentences_df.columns
+    )
+    assert (
+        SentencesDataset.SENTENCES_AUDIO_COLUMN
+        in sentences_dataset_with_translation.sentences_df.columns
+    )
+
+    assert sentences_dataset_with_translation.translated_sentences.isna().sum() == 0
+    assert sentences_dataset_with_translation.sentences_audio.isna().sum() == 6
+
+    sentences_dataset_with_relative_audio.translated_sentences
+    sentences_dataset_with_relative_audio.sentences_audio
+    assert (
+        SentencesDataset.TRANSLATED_SENTENCES_COLUMN
+        in sentences_dataset_with_relative_audio.sentences_df.columns
+    )
+    assert (
+        SentencesDataset.SENTENCES_AUDIO_COLUMN
+        in sentences_dataset_with_relative_audio.sentences_df.columns
+    )
+
+    assert sentences_dataset_with_relative_audio.translated_sentences.isna().sum() == 9
+    assert sentences_dataset_with_relative_audio.sentences_audio.isna().sum() == 0
+
+
 def test_it_lazy_loads_additional_columns_to_the_internal_dataframe(
     sentences_dataset_with_translation: SentencesDataset,
 ) -> None:
@@ -140,7 +173,7 @@ def test_it_correctly_concatenates_dataset_data(
         sentences_dataset_with_relative_audio.sentences_df
     ) + len(sentences_dataset_with_translation.sentences_df)
     assert set(
-        merged_dataset.sentences_df[merged_dataset._DATASET_INDEX_COLUMN].unique()
+        merged_dataset.sentences_df[merged_dataset.DATASET_INDEX_COLUMN].unique()
     ) == {0, 1}
 
     dataset_1 = merged_dataset.get_dataset_rows(index=0)
@@ -155,7 +188,7 @@ def test_it_correctly_concatenates_dataset_data(
         recovered_datasets, original_datasets
     ):
         all_columns_but_index_set = set(recovered_dataset.columns)
-        all_columns_but_index_set.remove(SentencesDataset._DATASET_INDEX_COLUMN)
+        all_columns_but_index_set.remove(SentencesDataset.DATASET_INDEX_COLUMN)
         all_columns_but_index = list(all_columns_but_index_set)
         assert_frame_equal(
             left=recovered_dataset[all_columns_but_index].reset_index(drop=True),
