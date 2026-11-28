@@ -12,8 +12,13 @@ from deck_generation.io.sentences_dataset import (
 
 
 @pytest.fixture()
-def sentences_with_only_original() -> SentencesDataset:
-    file_path = Path(__file__).parent / "sentences_with_only_original.csv"
+def sentences_dataset_folder() -> Path:
+    return Path(__file__).parent / "dummy_sentences_dataset"
+
+
+@pytest.fixture()
+def sentences_with_only_original(sentences_dataset_folder: Path) -> SentencesDataset:
+    file_path = sentences_dataset_folder / "sentences_with_only_original.csv"
     dataset = SentencesDataset.from_loading_config(
         loading_config=DatasetLoadingConfig(
             source_sentences_file_path=file_path,
@@ -27,8 +32,10 @@ def sentences_with_only_original() -> SentencesDataset:
 
 
 @pytest.fixture()
-def sentences_dataset_with_translation() -> SentencesDataset:
-    file_path = Path(__file__).parent / "sentences_with_translation.csv"
+def sentences_dataset_with_translation(
+    sentences_dataset_folder: Path,
+) -> SentencesDataset:
+    file_path = sentences_dataset_folder / "sentences_with_translation.csv"
     dataset = SentencesDataset.from_loading_config(
         loading_config=DatasetLoadingConfig(
             source_sentences_file_path=file_path,
@@ -43,8 +50,10 @@ def sentences_dataset_with_translation() -> SentencesDataset:
 
 
 @pytest.fixture()
-def sentences_dataset_with_relative_audio() -> SentencesDataset:
-    file_path = Path(__file__).parent / "sentences_with_relative_audio_files.csv"
+def sentences_dataset_with_relative_audio(
+    sentences_dataset_folder: Path,
+) -> SentencesDataset:
+    file_path = sentences_dataset_folder / "sentences_with_relative_audio_files.csv"
 
     def append_relative_audio_column(
         dataset_index: DatasetIndex, dataset: SentencesDataset
