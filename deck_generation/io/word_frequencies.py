@@ -10,24 +10,42 @@ import pandas
 
 
 class WordFrequencies:
-    # TODO: Add tests
     WORD_COLUMN = "word"
     FREQUENCY_COLUMN = "frequency"
     LOG_PROBABILITY_COLUMN = "log_probability"
     CUMULATIVE_DISTRIBUTION_COLUMN = "cumulative"
 
     def __init__(self, frequencies_df: pandas.DataFrame) -> None:
-        self.frequencies_df = frequencies_df
+        self._frequencies_df = frequencies_df
+
+    @classmethod
+    def _filter_valid_tokens(cls, words: pandas.Series) -> pandas.Series:
+        words = words[words.str.count(r"\.") == 0]
+        words = words[words.str.count(r"\d") == 0]
+        words = words[words.str.count(r"-") < 2]
+
+        repeated_letter_sequences = words.str.findall(r"((.)\2+)")
+        words = words[
+            repeated_letter_sequences.apply(
+                lambda matches: max([len(match[0]) for match in matches], default=0)
+            )
+            < 3
+        ]
+
+        return words
 
     @classmethod
     def _from_frequencies_df(cls, frequencies_df: pandas.DataFrame) -> WordFrequencies:
-        # TODO: Add filtering of suspicious words (eg contains some characters never seen in words)
         frequencies_df[cls.WORD_COLUMN] = frequencies_df[cls.WORD_COLUMN].astype(str)
         frequencies_df[cls.FREQUENCY_COLUMN] = frequencies_df[
             cls.FREQUENCY_COLUMN
         ].astype(int)
 
         frequencies_df = frequencies_df.drop_duplicates(cls.WORD_COLUMN)
+        frequencies_df = frequencies_df.dropna()
+
+        valid_words = cls._filter_valid_tokens(words=frequencies_df[cls.WORD_COLUMN])
+        frequencies_df = frequencies_df[frequencies_df.index.isin(valid_words.index)]
 
         total_frequencies = frequencies_df[cls.FREQUENCY_COLUMN].sum()
 
@@ -82,7 +100,7 @@ class WordFrequencies:
         return cls._from_frequencies_df(frequencies_df=source_frequencies_df)
 
     def __contains__(self, word: str) -> bool:
-        return word in self.frequencies_df.index
+        return word in self._frequencies_df.index
 
     @cached_property
     def word_to_frequency(self) -> dict[str, int]:
@@ -99,8 +117,8 @@ class WordFrequencies:
         )
 
     def _get_word_to_value_dict(self, column_name: str) -> dict[str, Any]:
-        return cast(dict[str, Any], self.frequencies_df[column_name].to_dict())
+        return cast(dict[str, Any], self._frequencies_df[column_name].to_dict())
 
     @cached_property
     def longest_word_length(self) -> int:
-        return self.frequencies_df.index.map(len).max()
+        return self._frequencies_df.index.map(len).max()
