@@ -1,16 +1,15 @@
+import logging
 from pathlib import Path
-
 
 import pandas
 import soundfile as sf  # type: ignore[import-untyped]
 import torch
 import tqdm
 from kokoro import KPipeline  # type: ignore[import-untyped]
-import logging
 
-from deck_generation.bin.config import AudioGenerationConfig
+from deck_generation.deck_generation.config import AudioGenerationConfig
 
-_logger = logging.getLogger(name=__file__)
+_logger = logging.getLogger(name=__name__)
 _logger.setLevel(level=logging.DEBUG)
 
 # TODO: Try out https://github.com/Kugelaudio/kugelaudio-open
@@ -36,9 +35,8 @@ class KokoroSentenceAudioGenerator:
 
     def generate_sentences_audio(
         self,
-        sentences: list[str],
-        sentences_ids: list[int],
-        sentences_paths: list[str],
+        sentences: pandas.Series,
+        sentences_paths: pandas.Series,
         overwrite_existing_files: bool,
     ) -> None:
         _logger.info(f"Received {len(sentences)} sentences to generate audio for...")
@@ -50,10 +48,9 @@ class KokoroSentenceAudioGenerator:
             data={
                 "sentences": sentences,
                 "paths": sentences_paths,
-                "ids": sentences_ids,
             }
         )
-        sentences_df["voice"] = sentences_df["ids"] % len(self.config.voices)
+        sentences_df["voice"] = sentences_df.index % len(self.config.voices)
 
         if not overwrite_existing_files:
             existing_sentences_file_mask = sentences_df["paths"].apply(
